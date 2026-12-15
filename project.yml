@@ -1,0 +1,31 @@
+name: ValorClip
+options:
+  bundleIdPrefix: com.selfapp
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  ValorClip:
+    type: application
+    platform: iOS
+    sources:
+      - ValorClip
+    scheme:
+      testTargets: []
+    info:
+      path: ValorClip/Info.plist
+      properties:
+        CFBundleDisplayName: ValorClip
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.selfapp.valorclip
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_USER_SCRIPT_SANDBOXING: false

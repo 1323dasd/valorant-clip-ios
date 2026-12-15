@@ -1,0 +1,7 @@
+# 由 XcodeGen 生成的项目文件，不提交（project.yml 才是源）
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+*.ipa
+.DS_Store
+*.log

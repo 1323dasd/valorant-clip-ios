@@ -4,14 +4,19 @@ import PhotosUI
 
 public struct ContentView: View {
     @StateObject private var viewModel = ClipViewModel()
-    @State private var showingConfigSheet = false
+    @State private var showingVFXConfig = false
+    @State private var valorantConfig = ValorantEffectConfig()
+    @State private var isAdvancedRendering = false
+    @State private var advancedRenderProgress: Float = 0
+    
+    private let advancedRenderer = ValorantAdvancedRenderer()
     
     public init() {}
     
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // 1. 顶部视频预览窗口
+                // 1. 顶部视频播放预览与 16:9 对齐
                 ZStack {
                     Color.black
                     if let player = viewModel.player {
@@ -19,22 +24,22 @@ public struct ContentView: View {
                             .aspectRatio(16/9, contentMode: .fit)
                     } else {
                         VStack(spacing: 12) {
-                            Image(systemName: "video.badge.plus")
+                            Image(systemName: "cross.circle.fill")
                                 .font(.system(size: 48))
-                                .foregroundColor(.gray)
-                            Text("未选择视频")
+                                .foregroundColor(.red.opacity(0.8))
+                            Text("导入《无畏契约》精彩视频")
                                 .font(.headline)
                                 .foregroundColor(.gray)
                         }
                     }
                 }
-                .frame(maxHeight: 240)
+                .frame(maxHeight: 220)
                 .cornerRadius(12)
                 .padding(.horizontal)
                 .padding(.top, 8)
                 
-                // 2. 状态提示与操作栏
-                VStack(spacing: 8) {
+                // 2. 状态提示与进度
+                VStack(spacing: 6) {
                     Text(viewModel.statusMessage)
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -42,39 +47,34 @@ public struct ContentView: View {
                         .padding(.horizontal)
                     
                     if viewModel.isAnalyzing {
-                        ProgressView("AI 高光计算中...", value: viewModel.analysisProgress, total: 1.0)
-                            .progressViewStyle(.linear)
+                        ProgressView("正在检测击杀爆发与高能音频...", value: viewModel.analysisProgress, total: 1.0)
                             .padding(.horizontal, 24)
                     }
                     
-                    if viewModel.isExporting {
-                        ProgressView("正在无水印高光渲染...", value: viewModel.exportProgress, total: 1.0)
-                            .progressViewStyle(.linear)
+                    if isAdvancedRendering {
+                        ProgressView("正在渲染震屏、白闪、慢动作与去黑边...", value: advancedRenderProgress, total: 1.0)
                             .padding(.horizontal, 24)
                     }
                 }
                 .padding(.vertical, 8)
                 
-                // 3. 核心功能按钮区
+                // 3. 核心功能按钮栏
                 HStack(spacing: 12) {
                     Menu {
                         PhotosPicker(selection: $viewModel.selectedItem, matching: .videos) {
                             Label("从系统相册选取", systemImage: "photo.on.rectangle")
                         }
-                        
                         Button {
                             viewModel.showingFileImporter = true
                         } label: {
                             Label("从「文件」App 导入", systemImage: "folder")
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 4) {
                             Image(systemName: "plus.circle.fill")
-                            Text("导入视频")
-                            Image(systemName: "chevron.down")
-                                .font(.caption)
+                            Text("导入录屏")
                         }
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .background(Color.blue)
@@ -85,24 +85,32 @@ public struct ContentView: View {
                     Button(action: {
                         viewModel.runAIHighlightDetection()
                     }) {
-                        Label("AI 高光", systemImage: "sparkles")
-                            .font(.system(size: 14, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(viewModel.currentAsset == nil || viewModel.isAnalyzing ? Color.gray.opacity(0.3) : Color.purple)
-                            .foregroundColor(.white)
-                            .cornerRadius(10)
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                            Text("击杀高光")
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(viewModel.currentAsset == nil || viewModel.isAnalyzing ? Color.gray.opacity(0.3) : Color.red)
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
                     }
                     .disabled(viewModel.currentAsset == nil || viewModel.isAnalyzing)
                     
                     Button(action: {
-                        showingConfigSheet = true
+                        showingVFXConfig = true
                     }) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 16, weight: .bold))
-                            .padding(10)
-                            .background(Color(.secondarySystemBackground))
-                            .cornerRadius(10)
+                        HStack(spacing: 4) {
+                            Image(systemName: "wand.and.stars")
+                            Text("特效/黑边")
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 10)
+                        .background(Color.purple.opacity(0.85))
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
                     }
                 }
                 .padding(.horizontal)
@@ -110,14 +118,14 @@ public struct ContentView: View {
                 
                 Divider()
                 
-                // 4. 高光段落列表与手动勾选
+                // 4. 击杀高光列表
                 if viewModel.detectedSegments.isEmpty {
-                    VStack(spacing: 16) {
+                    VStack(spacing: 14) {
                         Spacer()
-                        Image(systemName: "waveform.path.ecg")
-                            .font(.system(size: 54))
-                            .foregroundColor(Color.gray.opacity(0.5))
-                        Text("点击上方「AI 高光」\n自动提取击杀与高能镜头")
+                        Image(systemName: "scope")
+                            .font(.system(size: 50))
+                            .foregroundColor(Color.gray.opacity(0.4))
+                        Text("点击「击杀高光」自动提取爆头/连杀\n支持自动震屏、白闪与手机录屏去黑边")
                             .font(.subheadline)
                             .foregroundColor(.gray)
                             .multilineTextAlignment(.center)
@@ -125,7 +133,7 @@ public struct ContentView: View {
                     }
                 } else {
                     List {
-                        Section(header: Text("检测到的精彩片段 (\(viewModel.detectedSegments.count))")) {
+                        Section(header: Text("已识别的击杀高光时刻 (\(viewModel.detectedSegments.count))")) {
                             ForEach($viewModel.detectedSegments) { $segment in
                                 HighlightRowView(segment: $segment)
                             }
@@ -134,44 +142,39 @@ public struct ContentView: View {
                     .listStyle(.insetGrouped)
                 }
                 
-                // 5. 底部一键无水印导出
+                // 5. 底部一键大片导出
                 if !viewModel.detectedSegments.isEmpty {
                     Button(action: {
-                        viewModel.exportAndSaveMontage()
+                        runVFXMontageExport()
                     }) {
-                        HStack {
-                            Image(systemName: "square.and.arrow.up.fill")
-                            Text("导出无水印集锦到相册")
+                        HStack(spacing: 8) {
+                            Image(systemName: "bolt.fill")
+                            Text("一键导出击杀大片 (震屏+白闪+去黑边)")
                                 .fontWeight(.bold)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(Color.green)
+                        .background(Color.red)
                         .foregroundColor(.white)
                         .cornerRadius(12)
                         .padding(.horizontal)
                         .padding(.vertical, 8)
                     }
-                    .disabled(viewModel.isExporting)
+                    .disabled(isAdvancedRendering)
                 }
             }
-            .navigationTitle("GameClip iOS")
+            .navigationTitle("ValorClip 击杀大师")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $showingConfigSheet) {
-                ConfigView(config: $viewModel.exportConfig)
+            .sheet(isPresented: $showingVFXConfig) {
+                ValorantVFXConfigSheet(config: $valorantConfig)
             }
             .fileImporter(
                 isPresented: $viewModel.showingFileImporter,
                 allowedContentTypes: [.movie, .video, .quickTimeMovie, .mpeg4Movie],
                 allowsMultipleSelection: false
             ) { result in
-                switch result {
-                case .success(let urls):
-                    if let firstUrl = urls.first {
-                        viewModel.loadVideoFromFile(url: firstUrl)
-                    }
-                case .failure(let error):
-                    viewModel.statusMessage = "文件导入失败: \(error.localizedDescription)"
+                if case .success(let urls) = result, let first = urls.first {
+                    viewModel.loadVideoFromFile(url: first)
                 }
             }
             .alert(isPresented: $viewModel.showAlert) {
@@ -179,9 +182,116 @@ public struct ContentView: View {
             }
         }
     }
+    
+    private func runVFXMontageExport() {
+        guard let asset = viewModel.currentAsset, !viewModel.detectedSegments.isEmpty else { return }
+        isAdvancedRendering = true
+        advancedRenderProgress = 0
+        viewModel.statusMessage = "正在合成击杀震屏、白闪过渡、慢动作与画面 16:9 对齐..."
+        
+        // 将普通片段映射为 Valorant 专项片段
+        let valorantSegments = viewModel.detectedSegments.map { seg in
+            ValorantHighlightSegment(
+                id: seg.id,
+                timeRange: seg.timeRange,
+                killTime: seg.peakTime,
+                killType: .headshot,
+                isSelected: seg.isSelected
+            )
+        }
+        
+        Task {
+            do {
+                let fileURL = try await advancedRenderer.exportValorantMontage(
+                    sourceAsset: asset,
+                    segments: valorantSegments,
+                    config: valorantConfig
+                ) { progress in
+                    Task { @MainActor in
+                        self.advancedRenderProgress = progress
+                    }
+                }
+                
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: fileURL)
+                }
+                
+                await MainActor.run {
+                    self.isAdvancedRendering = false
+                    self.viewModel.statusMessage = "🎉 导出成功！视频已无损保存至系统相册"
+                    self.viewModel.alertMessage = "击杀大片已无损导出到您的相册！包含击杀震屏、白闪与 16:9 去黑边处理。"
+                    self.viewModel.showAlert = true
+                }
+            } catch {
+                await MainActor.run {
+                    self.isAdvancedRendering = false
+                    self.viewModel.alertMessage = "导出失败: \(error.localizedDescription)"
+                    self.viewModel.showAlert = true
+                }
+            }
+        }
+    }
 }
 
-/// 片段展示行
+/// 特效与黑边设置面板
+struct ValorantVFXConfigSheet: View {
+    @Binding var config: ValorantEffectConfig
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(header: Text("手机录屏去黑边与画幅")) {
+                    Toggle("智能去黑边并对齐 16:9", isOn: $config.autoCropBlackBars)
+                    Toggle("消除顶部灵动岛/刘海与录屏红点", isOn: $config.removeStatusBar)
+                }
+                
+                Section(header: Text("击杀视觉冲击特效")) {
+                    Toggle("击杀瞬间震屏 (Camera Shake)", isOn: $config.enableScreenShake)
+                    if config.enableScreenShake {
+                        HStack {
+                            Text("震动强度")
+                            Slider(value: $config.shakeIntensity, in: 0.03...0.15, step: 0.01)
+                            Text(String(format: "%.2f", config.shakeIntensity))
+                                .font(.caption).monospacedDigit()
+                        }
+                    }
+                    
+                    Toggle("击杀瞬间画面白闪 (Flashbang)", isOn: $config.enableWhiteFlash)
+                    if config.enableWhiteFlash {
+                        HStack {
+                            Text("白闪持续")
+                            Slider(value: $config.flashDuration, in: 0.05...0.30, step: 0.05)
+                            Text(String(format: "%.2fs", config.flashDuration))
+                                .font(.caption).monospacedDigit()
+                        }
+                    }
+                }
+                
+                Section(header: Text("击杀慢动作 (Slow Motion)")) {
+                    Toggle("击杀爆发点自动慢放", isOn: $config.slowMoOnKill)
+                    if config.slowMoOnKill {
+                        HStack {
+                            Text("慢放倍率")
+                            Slider(value: $config.slowMoScale, in: 0.15...0.6, step: 0.05)
+                            Text(String(format: "%.2fx", config.slowMoScale))
+                                .font(.caption).monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("特效与去黑边设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("确定") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+/// 片段展示行组件
 struct HighlightRowView: View {
     @Binding var segment: HighlightSegment
     
@@ -198,68 +308,26 @@ struct HighlightRowView: View {
                 let duration = String(format: "%.1f", CMTimeGetSeconds(segment.timeRange.duration))
                 let peak = String(format: "%.1f", CMTimeGetSeconds(segment.peakTime))
                 
-                Text("区间: \(start)s - \(duration)s | 峰值: \(peak)s")
+                Text("区间: \(start)s - \(duration)s | 击杀点: \(peak)s")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             
             Spacer()
             
-            // 能量指示条
             HStack(spacing: 2) {
                 Image(systemName: "flame.fill")
                     .font(.caption2)
-                    .foregroundColor(.orange)
-                Text(String(format: "%.1f", segment.energyScore * 10))
+                    .foregroundColor(.red)
+                Text("击杀")
                     .font(.caption)
                     .bold()
-                    .foregroundColor(.orange)
+                    .foregroundColor(.red)
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color.orange.opacity(0.15))
+            .background(Color.red.opacity(0.15))
             .cornerRadius(6)
-        }
-    }
-}
-
-/// 导出设置界面
-struct ConfigView: View {
-    @Binding var config: ExportConfig
-    @Environment(\.dismiss) var dismiss
-    
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(header: Text("慢动作与补帧参数")) {
-                    Toggle("峰值击杀自动慢动作", isOn: $config.applySlowMoOnPeak)
-                    if config.applySlowMoOnPeak {
-                        Picker("慢放倍率", selection: $config.slowMoSpeed) {
-                            ForEach(ExportConfig.SlowMoSpeed.allCases) { speed in
-                                Text(speed.title).tag(speed)
-                            }
-                        }
-                    }
-                }
-                
-                Section(header: Text("画质与无水印导出")) {
-                    Picker("输出分辨率", selection: $config.resolution) {
-                        ForEach(ExportConfig.Resolution.allCases) { res in
-                            Text(res.rawValue).tag(res)
-                        }
-                    }
-                    Toggle("强制完全无水印 (VIP/永久)", isOn: $config.removeWatermark)
-                        .disabled(true) // 默认开启且不可取消
-                    Toggle("电影级上下黑边宽荧幕", isOn: $config.addCinematicBars)
-                }
-            }
-            .navigationTitle("导出与渲染设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
         }
     }
 }

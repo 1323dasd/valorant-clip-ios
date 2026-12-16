@@ -18,7 +18,10 @@ targets:
       properties:
         CFBundleDisplayName: ValorClip
         UILaunchScreen: {}
+        NSPhotoLibraryUsageDescription: 需要访问相册以导入和分析游戏视频
         NSPhotoLibraryAddUsageDescription: 需要访问相册以保存剪辑导出的视频片段
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
